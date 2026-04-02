@@ -18,7 +18,7 @@ import oogasalad.view.core.internal.AbstractAppScreen;
 
 public class PlayerEntryAppScreen extends AbstractAppScreen {
 
-  private static final ResourceBundle PROPS = ResourceBundle.getBundle("oogasalad.view.player.PlayerEntryScreen");
+  private static final ResourceBundle PROPS = ResourceBundle.getBundle("oogasalad.view.player.PlayerEntryAppScreen");
 
   public PlayerEntryAppScreen(ScreenManager screenManager) {
     super(screenManager);
