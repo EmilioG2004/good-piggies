@@ -1,5 +1,6 @@
 package oogasalad.view.authoring.api;
 
+import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -10,8 +11,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import oogasalad.controller.core.api.ScreenManager;
-import oogasalad.controller.core.internal.ScreenFactory;
+import oogasalad.controller.core.api.Outcome;
 import oogasalad.view.authoring.internal.AuthoringCanvasImpl;
 import oogasalad.view.authoring.internal.ComponentPaletteImpl;
 import oogasalad.view.authoring.internal.VehicleComponentScrollPalette;
@@ -29,7 +29,7 @@ public class AuthoringScreen implements AppScreen {
   }
 
   private final Parent root;
-  private final ScreenManager screenManager;
+  private final Consumer<Outcome> onOutcome;
   private final StackPane canvasHost;
   private final ComponentPallete vehiclePalette;
   private final ComponentPaletteImpl terrainPalette;
@@ -40,8 +40,8 @@ public class AuthoringScreen implements AppScreen {
 
   private AuthoringMode currentMode;
 
-  public AuthoringScreen(ScreenManager screenManager) {
-    this.screenManager = screenManager;
+  public AuthoringScreen(Consumer<Outcome> onOutcome) {
+    this.onOutcome = onOutcome;
     AuthoringCanvasImpl canvas = new AuthoringCanvasImpl();
     this.canvasHost = new StackPane(canvas.getVisualRoot());
     this.vehiclePalette = new VehicleComponentScrollPalette();
@@ -94,8 +94,7 @@ public class AuthoringScreen implements AppScreen {
         AuthoringScreenConstants.BACK_BUTTON_TEXT,
         AuthoringScreenConstants.BACK_BUTTON_WIDTH,
         AuthoringScreenConstants.BACK_BUTTON_HEIGHT);
-    backButton.setOnAction(
-        event -> this.screenManager.switchScreen(ScreenFactory.AUTHORING_ENTRY_SCREEN_KEY, null));
+    backButton.setOnAction(event -> onOutcome.accept(Outcome.BACK_TO_AUTHORING_ENTRY));
 
     Button saveButton = createSizedButton(
         AuthoringScreenConstants.SAVE_BUTTON_TEXT,

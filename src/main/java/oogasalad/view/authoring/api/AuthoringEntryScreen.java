@@ -1,5 +1,6 @@
 package oogasalad.view.authoring.api;
 
+import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -10,10 +11,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
-import oogasalad.controller.core.api.ScreenManager;
-import oogasalad.controller.core.internal.ScreenFactory;
-import oogasalad.view.core.api.AppScreen;
+import oogasalad.controller.core.api.Outcome;
 import oogasalad.view.constants.AuthoringEntryConstants;
+import oogasalad.view.core.api.AppScreen;
 
 /**
  * Entry screen for the authoring environment.
@@ -22,7 +22,7 @@ public class AuthoringEntryScreen implements AppScreen {
 
   private final Parent root;
 
-  public AuthoringEntryScreen(ScreenManager screenManager) {
+  public AuthoringEntryScreen(Consumer<Outcome> onOutcome) {
     BorderPane root = new BorderPane();
     root.setPadding(new Insets(AuthoringEntryConstants.ROOT_PADDING));
 
@@ -31,11 +31,9 @@ public class AuthoringEntryScreen implements AppScreen {
 
     Button createNewLevelButton = new Button(AuthoringEntryConstants.CREATE_NEW_LEVEL_BUTTON_TEXT);
     configureActionButton(createNewLevelButton);
-    createNewLevelButton.setOnAction(
-        event -> screenManager.switchScreen(ScreenFactory.AUTHORING_SCREEN_KEY, null));
+    createNewLevelButton.setOnAction(event -> onOutcome.accept(Outcome.OPEN_AUTHORING));
 
-    Button loadExistingLevelButton = new Button(
-        AuthoringEntryConstants.LOAD_EXISTING_LEVEL_BUTTON_TEXT);
+    Button loadExistingLevelButton = new Button(AuthoringEntryConstants.LOAD_EXISTING_LEVEL_BUTTON_TEXT);
     configureActionButton(loadExistingLevelButton);
 
     HBox buttonRegion = new HBox(AuthoringEntryConstants.BUTTON_REGION_SPACING,
@@ -48,7 +46,7 @@ public class AuthoringEntryScreen implements AppScreen {
     root.setCenter(centerContent);
 
     Button backButton = new Button(AuthoringEntryConstants.BACK_BUTTON_TEXT);
-    backButton.setOnAction(event -> screenManager.switchScreen(ScreenFactory.MENU_SCREEN_KEY, null));
+    backButton.setOnAction(event -> onOutcome.accept(Outcome.BACK_TO_MENU));
     root.setBottom(wrapBottomLeft(backButton));
 
     this.root = root;

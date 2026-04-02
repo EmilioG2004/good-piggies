@@ -1,5 +1,6 @@
 package oogasalad.view.core.api;
 
+import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -9,8 +10,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
-import oogasalad.controller.core.api.ScreenManager;
-import oogasalad.controller.core.internal.ScreenFactory;
+import oogasalad.controller.core.api.Outcome;
 import oogasalad.view.constants.GameMenuConstants;
 
 /**
@@ -20,7 +20,7 @@ public class GameMenuScreen implements AppScreen {
 
   private final Parent root;
 
-  public GameMenuScreen(ScreenManager screenManager) {
+  public GameMenuScreen(Consumer<Outcome> onOutcome) {
     BorderPane root = new BorderPane();
     root.setPadding(new Insets(GameMenuConstants.ROOT_PADDING));
 
@@ -34,15 +34,11 @@ public class GameMenuScreen implements AppScreen {
 
     Button playButton = new Button(GameMenuConstants.PLAY_BUTTON_TEXT);
     playButton.setPrefWidth(GameMenuConstants.BUTTON_WIDTH);
-    playButton.setPrefWidth(GameMenuConstants.BUTTON_WIDTH);
-    playButton.setOnAction(event ->
-        screenManager.switchScreen(ScreenFactory.PLAYER_ENTRY_APP_SCREEN_KEY, null));
+    playButton.setOnAction(event -> onOutcome.accept(Outcome.OPEN_PLAYER_ENTRY));
 
     Button createButton = new Button(GameMenuConstants.CREATE_BUTTON_TEXT);
-    playButton.setPrefWidth(GameMenuConstants.BUTTON_WIDTH);
     createButton.setPrefWidth(GameMenuConstants.BUTTON_WIDTH);
-    createButton.setOnAction(event ->
-        screenManager.switchScreen(ScreenFactory.AUTHORING_ENTRY_SCREEN_KEY, null));
+    createButton.setOnAction(event -> onOutcome.accept(Outcome.OPEN_AUTHORING_ENTRY));
 
     VBox centerContent = new VBox(GameMenuConstants.BUTTON_SPACING, title, playButton, createButton);
     centerContent.setAlignment(Pos.CENTER);
