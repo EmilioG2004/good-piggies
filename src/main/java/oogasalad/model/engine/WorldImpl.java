@@ -73,10 +73,10 @@ public void updateDynamicComponents() {
 }
 
   /**
-   * 获取指定物体附近的所有物体（含自身所在格及周围8格）。
-   * @param obj 目标物体
-   * @param radius 检测半径（建议用最大物体直径或CELL_SIZE）
-   * @return 附近所有物体（不含自身）
+   * gets nearby components within a certain radius of the given object, using spatial hashing for efficiency.
+   * @param obj game component to check around
+   * @param radius check radius
+   * @return all components within the radius, excluding the object itself
    */
   public List<GameComponent> getNearbyComponents(GameComponent obj, double radius) {
     Set<GameComponent> result = new HashSet<>();
