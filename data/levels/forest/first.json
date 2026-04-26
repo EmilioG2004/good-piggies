@@ -1,5 +1,6 @@
 {
   "level": {
+    "backgroundImage": "../bgimg/BG1_forest.png",
     "terrain": [
       {
         "position": {

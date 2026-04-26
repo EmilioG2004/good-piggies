@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import oogasalad.data.api.LevelAttributes;
 import oogasalad.data.api.LevelSaveException;
 import oogasalad.data.api.LevelSaver;
@@ -80,6 +81,7 @@ public class LevelSaverImpl implements LevelSaver {
     }
 
     serializeVehiclePalette(level, levelAttributes);
+    serializeBackgroundImage(level, fileName, levelAttributes);
 
     try {
       MAPPER.writerWithDefaultPrettyPrinter().writeValue(new File(fileName), root);
@@ -135,6 +137,26 @@ public class LevelSaverImpl implements LevelSaver {
     props.put("friction", tb.getFriction());
 
     return entry;
+  }
+
+  private void serializeBackgroundImage(ObjectNode level, String fileName,
+      LevelAttributes levelAttributes) {
+    if (levelAttributes == null) {
+      return;
+    }
+    String imagePath = levelAttributes.getBackgroundImage();
+    if (imagePath == null || imagePath.isBlank()) {
+      return;
+    }
+    try {
+      File levelFile = new File(fileName).getAbsoluteFile();
+      File bgFile = new File(imagePath).getAbsoluteFile();
+      Path levelDir = levelFile.getParentFile().toPath();
+      Path rel = levelDir.relativize(bgFile.toPath());
+      level.put("backgroundImage", rel.toString().replace('\\', '/'));
+    } catch (Exception e) {
+      LOG.warn("Could not store relative background path: {}", e.getMessage());
+    }
   }
 
   private void serializeVehiclePalette(ObjectNode level, LevelAttributes levelAttributes) {

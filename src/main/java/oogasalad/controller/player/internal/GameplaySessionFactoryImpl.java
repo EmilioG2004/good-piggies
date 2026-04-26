@@ -12,6 +12,9 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Group;
 import javafx.scene.Node;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
@@ -26,6 +29,7 @@ import oogasalad.controller.player.api.GameController;
 import oogasalad.controller.player.api.GameplaySessionFactory;
 import oogasalad.controller.player.api.InputRouter;
 import oogasalad.data.api.GameConfig;
+import oogasalad.data.api.LevelAttributes;
 import oogasalad.data.api.LevelLoader;
 import oogasalad.model.engine.CollisionDetectorImpl;
 import oogasalad.model.engine.GameEngineImpl;
@@ -66,6 +70,8 @@ import oogasalad.view.core.internal.FollowPlayerCameraBehavior;
 import oogasalad.view.core.internal.PaletteSpriteRegistry;
 import oogasalad.view.core.internal.RendererImpl;
 import oogasalad.view.core.internal.SpriteCache;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import oogasalad.view.player.internal.GamePlayAppScreen;
 import oogasalad.view.player.internal.VehicleHpHud;
 
@@ -77,6 +83,8 @@ import oogasalad.view.player.internal.VehicleHpHud;
  * @author Paulina Vvedenskaya
  */
 public class GameplaySessionFactoryImpl implements GameplaySessionFactory {
+
+  private static final Logger LOG = LogManager.getLogger(GameplaySessionFactoryImpl.class);
 
   private static final double MIN_VIEWPORT_SIZE = 1.0;
   private static final double DEFAULT_VIEW_WIDTH = 1280.0;
@@ -177,6 +185,8 @@ public class GameplaySessionFactoryImpl implements GameplaySessionFactory {
     BuiltWorld built = buildWorld(config, layout);
     World world = built.world();
     LevelBounds bounds = built.bounds();
+    String backgroundPath = built.backgroundImagePath();
+    Node backgroundLayer = addLevelBackgroundIfPresent(screen, backgroundPath, bounds);
     GameEngine engine = new GameEngineImpl(world, new CollisionDetectorImpl());
 
     WinConditionChecker winChecker = buildWinChecker();
@@ -255,8 +265,11 @@ public class GameplaySessionFactoryImpl implements GameplaySessionFactory {
         });
 
     Renderer renderer = (cameraRef, objects) -> {
+      if (backgroundLayer != null) {
+        backgroundLayer.setLayoutX(-cameraRef.getX());
+        backgroundLayer.setLayoutY(-cameraRef.getY());
+      }
       objectRenderer.render(cameraRef, objects);
-
     };
 
     GameplayStatsTracker tracker = new GameplayStatsTrackerImpl(levelPathSupplier.get());
@@ -290,13 +303,18 @@ public class GameplaySessionFactoryImpl implements GameplaySessionFactory {
 
   private BuiltWorld buildWorld(GameConfig config, VehicleLayout layout) {
     World world = new WorldImpl();
+    LevelAttributes levelAttributes = new LevelAttributes();
 
     String levelPath = levelPathSupplier.get();
     if (levelPath != null && !levelPath.isBlank()) {
-      levelLoader.loadLevel(levelPath, world, config);
+      levelLoader.loadLevel(levelPath, world, levelAttributes, config);
     }
 
     LevelBounds bounds = computeLevelBounds(world);
+    String bgPath = levelAttributes.getBackgroundImage();
+    if (bgPath != null && bgPath.isBlank()) {
+      bgPath = null;
+    }
     SpawnPointComponent spawn = world.getAllComponents().stream()
         .filter(SpawnPointComponent.class::isInstance)
         .map(SpawnPointComponent.class::cast)
@@ -305,7 +323,7 @@ public class GameplaySessionFactoryImpl implements GameplaySessionFactory {
     double spawnY = spawn != null ? spawn.y() : 330.0;
     Map<PlacedComponent, GameComponent> placements =
         vehicleFactory.buildVehicle(layout, world, spawnX, spawnY);
-    return new BuiltWorld(world, bounds, placements);
+    return new BuiltWorld(world, bounds, placements, bgPath);
   }
 
   private void wireResponsiveCamera(GamePlayAppScreen screen, Camera camera) {
@@ -387,8 +405,60 @@ public class GameplaySessionFactoryImpl implements GameplaySessionFactory {
   }
 
   private record BuiltWorld(World world, LevelBounds bounds,
-                            Map<PlacedComponent, GameComponent> placements) {
+                            Map<PlacedComponent, GameComponent> placements, String backgroundImagePath) {
 
+  }
+
+  /**
+   * Backdrop behind gameplay: same image is drawn at fixed scale (height = world height, width from
+   * aspect ratio) and placed side-by-side until total width &gt;= level width. Scrolls with the
+   * camera via the usual layout offset.
+   */
+  private static Node addLevelBackgroundIfPresent(
+      GamePlayAppScreen screen, String backgroundPath, LevelBounds bounds) {
+    if (backgroundPath == null || backgroundPath.isBlank()) {
+      return null;
+    }
+    SpriteCache cache = new SpriteCache();
+    Image image = cache.get(backgroundPath);
+    if (image == null || image.isError()) {
+      LOG.warn("Could not load level background: {}", backgroundPath);
+      return null;
+    }
+    double imgW = image.getWidth();
+    double imgH = image.getHeight();
+    if (imgW <= 0 || imgH <= 0) {
+      imgW = 1920.0;
+      imgH = 1080.0;
+    }
+    double worldH = bounds.height();
+    double levelW = bounds.width();
+    double tileW = imgW / imgH * worldH;
+    int tiles = (int) Math.ceil(levelW / tileW);
+    if (tiles < 1) {
+      tiles = 1;
+    }
+    double stripW = tiles * tileW;
+
+    Pane strip = new Pane();
+    strip.setManaged(false);
+    strip.setMouseTransparent(true);
+    for (int i = 0; i < tiles; i++) {
+      ImageView tile = new ImageView(image);
+      tile.setManaged(false);
+      tile.setSmooth(true);
+      tile.setPreserveRatio(true);
+      tile.setFitHeight(worldH);
+      tile.setLayoutX(i * tileW);
+      tile.setLayoutY(0);
+      strip.getChildren().add(tile);
+    }
+    strip.setMinSize(stripW, worldH);
+    strip.setPrefSize(stripW, worldH);
+    strip.setMaxSize(stripW, worldH);
+
+    screen.getGameLayer().getChildren().add(0, strip);
+    return strip;
   }
 
   private LevelBounds computeLevelBounds(World world) {

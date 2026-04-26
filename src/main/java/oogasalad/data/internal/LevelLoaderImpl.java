@@ -117,6 +117,7 @@ public class LevelLoaderImpl implements LevelLoader {
     loadSpawnPoint(levelNode.path("spawn"), world);
     if (levelAttributes != null) {
       loadVehiclePalette(levelNode.path("vehicle_palette"), levelAttributes);
+      loadBackgroundImage(levelNode, fileName, levelAttributes);
     }
     LOG.info("Level loaded from {}", fileName);
   }
@@ -286,6 +287,31 @@ public class LevelLoaderImpl implements LevelLoader {
     double restitution = props.path("restitution").asDouble(DEFAULT_RESTITUTION);
 
     return new TerrainBlock(x, y, width, height, texture, tiled, friction, restitution);
+  }
+
+  /**
+   * Optional {@code level.backgroundImage}: path to a PNG (or other image) for the playfield
+   * backdrop. Relative paths are resolved from the level JSON file's directory.
+   */
+  private void loadBackgroundImage(JsonNode levelNode, String sourceFile,
+      LevelAttributes levelAttributes) {
+    String value = levelNode.path("backgroundImage").asText("");
+    if (value.isBlank()) {
+      return;
+    }
+    File levelFile = new File(sourceFile);
+    File parent = levelFile.getParentFile();
+    File resolved;
+    if (new File(value).isAbsolute()) {
+      resolved = new File(value);
+    } else {
+      resolved = (parent != null) ? new File(parent, value) : new File(value);
+    }
+    if (resolved.isFile()) {
+      levelAttributes.setBackgroundImage(resolved.getAbsolutePath());
+    } else {
+      LOG.warn("Level background image not found: {} (value={})", resolved.getAbsolutePath(), value);
+    }
   }
 
   private void loadVehiclePalette(JsonNode vehiclePaletteNode, LevelAttributes levelAttributes) {
