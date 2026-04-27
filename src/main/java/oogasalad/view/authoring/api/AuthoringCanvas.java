@@ -1,5 +1,6 @@
 package oogasalad.view.authoring.api;
 
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 
 /** Contract for the visual grid where blocks and game elements are placed. */
@@ -14,6 +15,25 @@ public interface AuthoringCanvas {
    * Swaps the currently selected placeable (called by the controller/palette).
    */
   void setSelectedPlaceable(AuthoringPlaceable placeable);
+
+  /**
+   * Current palette brush (tile/object) used for placement preview, or {@code null} if none.
+   *
+   * <p>Default is {@code null} for test doubles.
+   */
+  default AuthoringPlaceable getSelectedPlaceable() {
+    return null;
+  }
+
+  /**
+   * Cursor to show while hovering the grid with an active brush; {@link Cursor#DEFAULT} when
+   * {@link #getSelectedPlaceable()} is {@code null}.
+   *
+   * <p>Default implementation returns {@link Cursor#CROSSHAIR}.
+   */
+  default Cursor getBrushCursor() {
+    return Cursor.CROSSHAIR;
+  }
 
   /** @return true if the given grid cell is within the canvas bounds. */
   boolean isWithinBounds(int col, int row);

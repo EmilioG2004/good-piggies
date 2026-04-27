@@ -60,12 +60,13 @@ public class AuthoringControllerImpl implements AuthoringController {
       splineDraft.cancelIfDrafting();
     }
     toolSelector.setActiveTool(type);
+    if (type == ToolType.SELECT) {
+      canvas.clearHoverPreview();
+    }
   }
 
   public void setSelectedPlaceable(AuthoringPlaceable placeable) {
-    if (placeable != null) {
-      this.selectedPlaceable = placeable;
-    }
+    this.selectedPlaceable = placeable;
   }
 
   public void setSplineTerrainStyle(AuthoringPlaceable placeable) {

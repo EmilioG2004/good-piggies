@@ -42,7 +42,8 @@ public class ClickPlaceInputHandler implements CanvasInputHandler {
   }
 
   private void handleMousePressed(Node root, MouseEvent event) {
-    if (toolSelector.getActiveTool() == ToolType.SPLINE || event.getButton() != MouseButton.PRIMARY) {
+    if (toolSelector.getActiveTool() == ToolType.SPLINE
+        || event.getButton() != MouseButton.PRIMARY) {
       return;
     }
     if (!isCanvasSurfaceClick(root, event.getTarget())) {

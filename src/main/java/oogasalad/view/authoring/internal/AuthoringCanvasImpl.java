@@ -2,8 +2,13 @@ package oogasalad.view.authoring.internal;
 
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
+import javafx.scene.Cursor;
+import javafx.scene.ImageCursor;
 import javafx.scene.Node;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
@@ -53,6 +58,7 @@ public class AuthoringCanvasImpl implements AuthoringCanvas {
   private static final Color TERRAIN_STROKE_COLOR = Color.BLACK;
   private static final double ZOOM_MIN = 0.25;
   private static final double ZOOM_MAX = 4.0;
+  private static final double BRUSH_CURSOR_IMAGE_MAX_PX = 32.0;
 
   private final Scale zoomTransform = new Scale(1, 1, 0, 0);
   private double zoomFactor = 1.0;
@@ -68,6 +74,8 @@ public class AuthoringCanvasImpl implements AuthoringCanvas {
   private final Pane root;
   private final World world;
   private AuthoringPlaceable selectedPlaceable;
+  /** Lazily built when the brush changes; reused while moving on the canvas. */
+  private Cursor resolvedBrushCursor;
   private Consumer<AuthoringPlaceable> onObjectSelected = obj -> {};
   private Consumer<AuthoringPlaceable> onTerrainHoverEnter = p -> {};
   private Runnable onTerrainHoverExit = () -> {};
@@ -177,6 +185,7 @@ public class AuthoringCanvasImpl implements AuthoringCanvas {
   @Override
   public void setSelectedPlaceable(AuthoringPlaceable placeable) {
     this.selectedPlaceable = placeable;
+    this.resolvedBrushCursor = null;
     if (placeable == null) {
       clearHoverPreview();
       return;
@@ -187,6 +196,56 @@ public class AuthoringCanvasImpl implements AuthoringCanvas {
       clearHoverPreview();
       showHoverPreview(col, row);
     }
+  }
+
+  @Override
+  public AuthoringPlaceable getSelectedPlaceable() {
+    return selectedPlaceable;
+  }
+
+  @Override
+  public Cursor getBrushCursor() {
+    if (selectedPlaceable == null) {
+      return Cursor.DEFAULT;
+    }
+    if (resolvedBrushCursor != null) {
+      return resolvedBrushCursor;
+    }
+    resolvedBrushCursor = buildBrushCursorFromSprite();
+    return resolvedBrushCursor;
+  }
+
+  private Cursor buildBrushCursorFromSprite() {
+    Image img = tryLoadImage(selectedPlaceable.getSprite());
+    if (img == null || img.isError()) {
+      return Cursor.CROSSHAIR;
+    }
+    double iw = img.getWidth();
+    double ih = img.getHeight();
+    if (iw <= 0 || ih <= 0) {
+      return Cursor.CROSSHAIR;
+    }
+    ImageView iv = new ImageView(img);
+    iv.setPreserveRatio(true);
+    iv.setSmooth(true);
+    double tw = iw;
+    double th = ih;
+    if (Math.max(iw, ih) > BRUSH_CURSOR_IMAGE_MAX_PX) {
+      double scale = BRUSH_CURSOR_IMAGE_MAX_PX / Math.max(iw, ih);
+      tw = iw * scale;
+      th = ih * scale;
+    }
+    iv.setFitWidth(tw);
+    iv.setFitHeight(th);
+    SnapshotParameters params = new SnapshotParameters();
+    params.setFill(Color.TRANSPARENT);
+    WritableImage snap = iv.snapshot(params, null);
+    double w = snap.getWidth();
+    double h = snap.getHeight();
+    if (w <= 0 || h <= 0) {
+      return Cursor.CROSSHAIR;
+    }
+    return new ImageCursor(snap, w / 2.0, h / 2.0);
   }
 
   @Override

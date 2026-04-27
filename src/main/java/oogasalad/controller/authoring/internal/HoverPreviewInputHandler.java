@@ -1,6 +1,7 @@
 package oogasalad.controller.authoring.internal;
 
 import java.util.Objects;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.input.MouseEvent;
 import oogasalad.controller.authoring.api.ToolSelector;
@@ -17,6 +18,7 @@ public class HoverPreviewInputHandler implements CanvasInputHandler {
 
   private final AuthoringCanvas canvas;
   private final ToolSelector toolSelector;
+  private Node root;
 
   /**
    * @param canvas       canvas to drive the preview overlay on
@@ -30,6 +32,7 @@ public class HoverPreviewInputHandler implements CanvasInputHandler {
   @Override
   public void register(Node root) {
     Objects.requireNonNull(root);
+    this.root = root;
     root.addEventHandler(MouseEvent.MOUSE_MOVED, event -> handleMouseMoved(event));
     root.addEventHandler(MouseEvent.MOUSE_EXITED, event -> handleMouseExited());
   }
@@ -38,11 +41,20 @@ public class HoverPreviewInputHandler implements CanvasInputHandler {
     if (isSplineMode()) {
       return;
     }
+    if (canvas.getSelectedPlaceable() == null) {
+      canvas.clearHoverPreview();
+      root.setCursor(Cursor.DEFAULT);
+      return;
+    }
     canvas.showHoverPreview(colOf(event), rowOf(event));
+    root.setCursor(canvas.getBrushCursor());
   }
 
   private void handleMouseExited() {
     canvas.clearHoverPreview();
+    if (root != null) {
+      root.setCursor(Cursor.DEFAULT);
+    }
   }
 
   private boolean isSplineMode() {
