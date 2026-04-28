@@ -104,73 +104,45 @@ class FallOffWorldLossCheckerTest {
     assertFalse(checker.hasLost(world));
   }
 
+  @Test
+  void hasLost_configuredTrackedTag_usesConfiguredObjectsInsteadOfPigs() {
+    FakeWorld world = new FakeWorld();
+    world.addComponent(new TaggedBody("hero", 0, WORLD_HEIGHT + 10));
+    FallOffWorldLossChecker checker = new FallOffWorldLossChecker(WORLD_HEIGHT, List.of("hero"));
+
+    assertTrue(checker.hasLost(world));
+  }
+
+  @Test
+  void hasLost_configuredTrackedTagIgnoresDefaultPig() {
+    FakeWorld world = new FakeWorld();
+    world.addComponent(new TaggedBody(DefaultTag.PIGS.value(), 0, WORLD_HEIGHT + 10));
+    world.addComponent(new TaggedBody("hero", 0, 100));
+    FallOffWorldLossChecker checker = new FallOffWorldLossChecker(WORLD_HEIGHT, List.of("hero"));
+
+    assertFalse(checker.hasLost(world));
+  }
+
   // --- Test doubles ---
 
   private static final class TaggedBody extends StaticComponent {
-
     TaggedBody(String tag, double x, double y) {
       super(x, y, 0, ConvexPolygon.axisAlignedBox(x - 5, y - 5, 10, 10), tag, 0, 0);
     }
   }
 
   private static final class FakeWorld implements World {
-
     private final List<GameComponent> components = new ArrayList<>();
-
-    @Override
-    public List<GameComponent> getComponents() {
-      return List.copyOf(components);
-    }
-
-    @Override
-    public List<GameComponent> getAllComponents() {
-      return List.copyOf(components);
-    }
-
-    @Override
-    public List<GameComponent> getActiveComponents() {
-      return List.copyOf(components);
-    }
-
-    @Override
-    public List<DynamicComponent> getActiveDynamicComponents() {
-      return getActiveComponents().stream()
-          .filter(DynamicComponent.class::isInstance)
-          .map(DynamicComponent.class::cast)
-          .toList();
-    }
-
-    @Override
-    public List<Joint> getJoints() {
-      return List.of();
-    }
-
-    @Override
-    public void addComponent(GameComponent c) {
-      components.add(c);
-    }
-
-    @Override
-    public void removeComponent(GameComponent c) {
-      components.remove(c);
-    }
-
-    @Override
-    public void clear() {
-      components.clear();
-    }
-
-    @Override
-    public void addJoint(Joint j) {
-    }
-
-    @Override
-    public void removeJoint(Joint j) {
-    }
-
-    @Override
-    public double getDragCoefficient() {
-      return 0.0;
-    }
+    @Override public List<GameComponent> getComponents() { return List.copyOf(components); }
+    @Override public List<GameComponent> getAllComponents() { return List.copyOf(components); }
+    @Override public List<GameComponent> getActiveComponents() { return List.copyOf(components); }
+    @Override public List<DynamicComponent> getActiveDynamicComponents() { return List.of(); }
+    @Override public List<Joint> getJoints() { return List.of(); }
+    @Override public void addComponent(GameComponent c) { components.add(c); }
+    @Override public void removeComponent(GameComponent c) { components.remove(c); }
+    @Override public void clear() { components.clear(); }
+    @Override public void addJoint(Joint j) {}
+    @Override public void removeJoint(Joint j) {}
+    @Override public double getDragCoefficient() { return 0.0; }
   }
 }

@@ -8,6 +8,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
 import javafx.geometry.Insets;
@@ -47,6 +48,27 @@ import org.apache.logging.log4j.Logger;
  * @author Paulina Vvedenskaya
  */
 public class GameAuthoringScreenImpl extends AbstractAppScreen {
+  private static final double DEFAULT_WIDTH = 220;
+  private static final double FORM_ROW_WIDTH = 120;
+  private static final double ACTION_BUTTON_WIDTH = 120;
+  private static final double ACTION_BUTTON_HEIGHT = 30;
+  private static final double BUTTON_BAR_SPACING = 8;
+  private static final double HEADER_SPACING = 8;
+  private static final double FORM_ROW_SPACING = 6;
+  private static final double FORM_ROW_PADDING = 8;
+  private static final double CONTENT_PADDING = 8;
+  private static final double SPRITE_ROW_SPACING = 8;
+  private static final double BUTTON_LIST_HEIGHT = 80;
+  private static final double META_ROW_SPACING = 12;
+  private static final double TOP_ROW_SPACING = 16;
+  private static final double DEFAULT_FRICTION = 0.5;
+  private static final double FORM_SPACING = 6;
+  private static final double FOOTER_SPACING = 12;
+  private static final double DEFAULT_MASS = 1.0;
+  private static final double DEFAULT_POWER_UP_MASS = 0;
+  private static final double LIST_WIDTH = 260;
+  private static final double TAB_CONTENT_SPACING = 12;
+  private static final double DEFAULT_HP_CHANGE = 0;
 
   private static final Logger LOG = LogManager.getLogger(GameAuthoringScreenImpl.class);
   private static final ResourceBundle PROPS =
@@ -65,7 +87,7 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
   private final List<StaticComponentInfo> staticComponents = new ArrayList<>();
   private final List<ComponentInfo> components = new ArrayList<>();
   private TextField gameIdField;
-  private TextField primaryComponentIdField;
+  private TextField mainCharacterIdField;
   private String saveFilePath = "data/games/untitled/game.json";
 
   public GameAuthoringScreenImpl(Consumer<Outcome> onOutcome, Consumer<String> loadLevelHandler,
@@ -82,7 +104,7 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
       GameConfig config = new GameConfigImpl(path);
       saveFilePath = path;
       gameIdField.setText(config.gameId());
-      primaryComponentIdField.setText(config.primaryComponentId());
+      mainCharacterIdField.setText(config.mainCharacterId());
       terrainTypes.clear();
       terrainTypes.addAll(config.terrainTypes());
       staticComponents.clear();
@@ -118,26 +140,28 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
     title.getStyleClass().add("authoring-entry-title");
 
     gameIdField = new TextField();
-    gameIdField.setPromptText("game id, e.g. badpiggies");
-    gameIdField.setPrefWidth(200);
+    gameIdField.setPrefWidth(DEFAULT_WIDTH);
+    AuthoringValueHints.configure(gameIdField, "catalog.meta.gameId");
 
-    primaryComponentIdField = new TextField();
-    primaryComponentIdField.setPromptText("primary component id");
-    primaryComponentIdField.setPrefWidth(200);
+    mainCharacterIdField = new TextField();
+    mainCharacterIdField.setPrefWidth(DEFAULT_WIDTH);
+    AuthoringValueHints.configure(mainCharacterIdField, "catalog.meta.mainCharacter");
+    mainCharacterIdField.setEditable(false);
+    mainCharacterIdField.setStyle("-fx-opacity: 1.0;");
 
-    HBox metaRow = new HBox(12,
+    HBox metaRow = new HBox(META_ROW_SPACING,
         new Label("Game ID:"), gameIdField,
-        new Label("Primary Component:"), primaryComponentIdField);
+        new Label("Main Character:"), mainCharacterIdField);
     metaRow.setAlignment(Pos.CENTER_LEFT);
 
     Button loadCatalogButton = new Button(s("loadCatalogButtonText"));
     loadCatalogButton.getStyleClass().add("authoring-entry-action");
     loadCatalogButton.setOnAction(e -> handleLoadCatalog(loadCatalogButton));
 
-    HBox topRow = new HBox(16, metaRow, loadCatalogButton);
+    HBox topRow = new HBox(TOP_ROW_SPACING, metaRow, loadCatalogButton);
     topRow.setAlignment(Pos.CENTER_LEFT);
 
-    VBox header = new VBox(8, title, topRow);
+    VBox header = new VBox(HEADER_SPACING, title, topRow);
     header.getStyleClass().add("authoring-entry-center");
     return header;
   }
@@ -158,10 +182,10 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
     ListView<String> list = new ListView<>();
     refreshTerrainList(list);
 
-    TextField idF = field("id");
-    TextField spriteF = field("spriteUrl");
-    TextField colorF = field("visualColor, e.g. #8B4513");
-    TextField frictionF = field("friction, e.g. 0.6");
+    TextField idF = AuthoringValueHints.newTextField("catalog.terrain.id");
+    TextField spriteF = AuthoringValueHints.newTextField("catalog.terrain.spriteUrl");
+    TextField colorF = AuthoringValueHints.newTextField("catalog.terrain.color");
+    TextField frictionF = AuthoringValueHints.newTextField("catalog.terrain.friction");
 
     Button add = new Button("Add");
     add.setOnAction(e -> {
@@ -169,7 +193,7 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
           idF.getText().strip(),
           nullIfBlank(spriteF.getText()),
           nullIfBlank(colorF.getText()),
-          parseDouble(frictionF.getText(), 0.5)));
+          parseDouble(frictionF.getText(), DEFAULT_FRICTION)));
       refreshTerrainList(list);
       clearFields(idF, spriteF, colorF, frictionF);
     });
@@ -201,24 +225,47 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
     ListView<String> list = new ListView<>();
     refreshStaticList(list);
 
-    TextField idF = field("id");
-    TextField spriteF = field("spriteUrl");
-    TextField massF = field("mass, e.g. 0");
-    TextField actionTypeF = field("action type: heal / damage / score / finish");
-    TextField actionAmountF = field("action amount, e.g. 25");
+    TextField idF = AuthoringValueHints.newTextField("catalog.static.id");
+    TextField spriteF = AuthoringValueHints.newTextField("catalog.static.spriteUrl");
+    TextField massF = AuthoringValueHints.newTextField("catalog.static.mass");
+    TextField hpChangeF = AuthoringValueHints.newTextField("catalog.static.hpDelta");
 
-    Button add = new Button("Add");
-    add.setOnAction(e -> {
-      String aType = actionTypeF.getText().strip();
-      CollisionAction action = aType.isBlank() ? null
-          : new CollisionAction(aType, parseDouble(actionAmountF.getText(), 0));
+    Label hpLabel = new Label("HP Change:");
+    hpLabel.setPrefWidth(DEFAULT_WIDTH);
+    HBox hpRow = new HBox(SPRITE_ROW_SPACING, hpLabel, hpChangeF);
+
+    Label massLabel = new Label("Mass:");
+    massLabel.setPrefWidth(DEFAULT_WIDTH);
+    HBox massRow = new HBox(SPRITE_ROW_SPACING, massLabel, massF);
+
+    Button addHpObject = new Button("Add HP Object");
+    addHpObject.setOnAction(e -> {
+      double hpChange = parseDouble(hpChangeF.getText(), DEFAULT_HP_CHANGE);
+      if (hpChange == 0) {
+        new AuthoringAlertService().showError("Invalid HP",
+            "HP change must be nonzero. Use positive to heal, negative to damage.");
+        return;
+      }
+      CollisionAction action = buildHpAction(hpChange);
       staticComponents.add(new StaticComponentInfo(
           idF.getText().strip(),
           spriteF.getText().strip(),
-          parseDouble(massF.getText(), 0),
+          parseDouble(massF.getText(), DEFAULT_MASS),
           action));
       refreshStaticList(list);
-      clearFields(idF, spriteF, massF, actionTypeF, actionAmountF);
+      clearFields(idF, spriteF, massF, hpChangeF);
+    });
+
+    Button addFinishLine = new Button("Add Finish Line");
+    addFinishLine.setOnAction(e -> {
+      String finishId = idF.getText().strip().isBlank() ? "GoalLine" : idF.getText().strip();
+      staticComponents.add(new StaticComponentInfo(
+          finishId,
+          spriteF.getText().strip(),
+          DEFAULT_POWER_UP_MASS,
+          new CollisionAction("finish", 0)));
+      refreshStaticList(list);
+      clearFields(idF, spriteF, massF, hpChangeF);
     });
 
     Button remove = new Button("Remove");
@@ -232,9 +279,18 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
 
     return new Tab("Static Objects", buildTabContent(list,
         formRow("ID", idF), spriteRow(spriteF),
-        formRow("Mass", massF), formRow("Action Type", actionTypeF),
-        formRow("Action Amount", actionAmountF),
-        buttonBar(add, remove)));
+        massRow, hpRow,
+        buttonBar(addHpObject, addFinishLine, remove)));
+  }
+
+  private CollisionAction buildHpAction(double hpChange) {
+    if (hpChange == DEFAULT_HP_CHANGE) {
+      return null;
+    }
+    if (hpChange > DEFAULT_HP_CHANGE) {
+      return new CollisionAction("heal", hpChange);
+    }
+    return new CollisionAction("damage", Math.abs(hpChange));
   }
 
   private void refreshStaticList(ListView<String> list) {
@@ -242,24 +298,23 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
       return;
     }
     list.getItems().setAll(staticComponents.stream()
-        .map(s -> s.id() + (s.onCollisionAction() != null
-            ? "  [" + s.onCollisionAction().type() + "]" : "  [inert]")).toList());
+        .map(s -> s.id() + formatHpChange(s.onCollisionAction())).toList());
   }
 
   private Tab buildComponentsTab() {
     ListView<String> list = new ListView<>();
     refreshComponentList(list);
 
-    TextField idF = field("id");
-    TextField spriteF = field("spriteUrl");
-    TextField massF = field("mass, e.g. 1.0");
-    TextField btnNameF = field("button name, e.g. go right");
-    TextField btnDxF = field("direction x, e.g. 1");
-    TextField btnDyF = field("direction y, e.g. 0");
+    TextField idF = AuthoringValueHints.newTextField("catalog.component.id");
+    TextField spriteF = AuthoringValueHints.newTextField("catalog.component.spriteUrl");
+    TextField massF = AuthoringValueHints.newTextField("catalog.component.mass");
+    TextField btnNameF = AuthoringValueHints.newTextField("catalog.component.buttonLabel");
+    TextField btnDxF = AuthoringValueHints.newTextField("catalog.component.directionX");
+    TextField btnDyF = AuthoringValueHints.newTextField("catalog.component.directionY");
 
     List<ButtonInfo> pendingButtons = new ArrayList<>();
     ListView<String> btnList = new ListView<>();
-    btnList.setPrefHeight(80);
+    btnList.setPrefHeight(BUTTON_LIST_HEIGHT);
 
     Button addBtn = new Button("Add Button");
     addBtn.setOnAction(e -> {
@@ -278,7 +333,7 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
       components.add(new ComponentInfo(
           idF.getText().strip(),
           spriteF.getText().strip(),
-          parseDouble(massF.getText(), 1.0),
+          parseDouble(massF.getText(), DEFAULT_POWER_UP_MASS),
           new ArrayList<>(pendingButtons)));
       pendingButtons.clear();
       btnList.getItems().clear();
@@ -286,23 +341,43 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
       clearFields(idF, spriteF, massF);
     });
 
+    Button useAsMainCharacter = new Button("Use as Main Character");
+    useAsMainCharacter.setOnAction(e -> selectedComponentId(list)
+        .ifPresent(id -> {
+          mainCharacterIdField.setText(id);
+          new AuthoringAlertService().showInfo(
+              "Main Character Set", "Main character set to: " + id);
+        }));
+
     Button remove = new Button("Remove");
     remove.setOnAction(e -> {
       int idx = list.getSelectionModel().getSelectedIndex();
       if (idx >= 0) {
+        String removedId = components.get(idx).id();
         components.remove(idx);
+        if (removedId.equals(mainCharacterIdField.getText().strip())) {
+          mainCharacterIdField.clear();
+        }
         refreshComponentList(list);
       }
     });
 
-    VBox form = new VBox(6,
+    VBox form = new VBox(FORM_SPACING,
         formRow("ID", idF), spriteRow(spriteF), formRow("Mass", massF),
         new Label("Buttons:"), btnList,
         formRow("Button Name", btnNameF), formRow("Dir X", btnDxF), formRow("Dir Y", btnDyF),
         buttonBar(addBtn),
-        buttonBar(add, remove));
+        buttonBar(add, useAsMainCharacter, remove));
 
     return new Tab("Components", buildTabContent(list, form));
+  }
+
+  private Optional<String> selectedComponentId(ListView<String> list) {
+    int idx = list.getSelectionModel().getSelectedIndex();
+    if (idx < 0 || idx >= components.size()) {
+      return Optional.empty();
+    }
+    return Optional.of(components.get(idx).id());
   }
 
   private void refreshComponentList(ListView<String> list) {
@@ -330,7 +405,7 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
     backButton.getStyleClass().add("authoring-entry-back");
     backButton.setOnAction(e -> onOutcome.accept(Outcome.BACK_TO_AUTHORING_ENTRY));
 
-    HBox footer = new HBox(12, backButton, saveButton, createLevelButton, loadLevelButton);
+    HBox footer = new HBox(FOOTER_SPACING, backButton, saveButton, createLevelButton, loadLevelButton);
     footer.setAlignment(Pos.CENTER_LEFT);
     footer.setPadding(new Insets(d("buttonRegionPadding"), 0, 0, 0));
     footer.getStyleClass().add("authoring-entry-button-row");
@@ -359,11 +434,24 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
     Path catalogPath = catalogPathFor(gameId);
     Files.createDirectories(catalogPath.getParent());
     Files.createDirectories(LEVELS_DIR.resolve(gameId));
+    String mainCharacterId = mainCharacterIdField.getText().strip();
+    validateMainCharacterId(mainCharacterId);
     catalogSaver.save(catalogPath.toString(),
         gameId,
-        primaryComponentIdField.getText().strip(),
+        mainCharacterId,
         components, staticComponents, terrainTypes);
     return catalogPath;
+  }
+
+  private void validateMainCharacterId(String mainCharacterId) {
+    if (mainCharacterId.isBlank()) {
+      throw new IllegalArgumentException("Main Character is required before saving a game catalog.");
+    }
+    boolean exists = components.stream().anyMatch(component -> mainCharacterId.equals(component.id()));
+    if (!exists) {
+      throw new IllegalArgumentException(
+          "Main Character must be one of the vehicle components.");
+    }
   }
 
   private Path catalogPathFor(String gameId) {
@@ -405,21 +493,21 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
   }
 
   private Node buildTabContent(ListView<String> list, Node... formNodes) {
-    list.setPrefWidth(260);
-    VBox form = new VBox(6, formNodes);
-    form.setPadding(new Insets(8));
-    HBox content = new HBox(12, list, form);
+    list.setPrefWidth(LIST_WIDTH);
+    VBox form = new VBox(FORM_ROW_SPACING, formNodes);
+    form.setPadding(new Insets(FORM_ROW_PADDING));
+    HBox content = new HBox(TAB_CONTENT_SPACING, list, form);
     HBox.setHgrow(form, Priority.ALWAYS);
-    content.setPadding(new Insets(8));
+    content.setPadding(new Insets(CONTENT_PADDING));
     return content;
   }
 
   private Node buildTabContent(ListView<String> list, VBox form) {
-    list.setPrefWidth(260);
-    form.setPadding(new Insets(8));
-    HBox content = new HBox(12, list, form);
+    list.setPrefWidth(LIST_WIDTH);
+    form.setPadding(new Insets(FORM_ROW_PADDING));
+    HBox content = new HBox(TAB_CONTENT_SPACING, list, form);
     HBox.setHgrow(form, Priority.ALWAYS);
-    content.setPadding(new Insets(8));
+    content.setPadding(new Insets(CONTENT_PADDING));
     return content;
   }
 
@@ -427,9 +515,9 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
     Button browse = new Button("Browse…");
     browse.setOnAction(e -> browseSprite(browse, spriteField));
     Label lbl = new Label("Sprite:");
-    lbl.setPrefWidth(120);
+    lbl.setPrefWidth(DEFAULT_WIDTH);
     HBox.setHgrow(spriteField, Priority.ALWAYS);
-    return new HBox(8, lbl, spriteField, browse);
+    return new HBox(SPRITE_ROW_SPACING, lbl, spriteField, browse);
   }
 
   private void browseSprite(Node owner, TextField target) {
@@ -454,27 +542,36 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
 
   private HBox formRow(String label, TextField field) {
     Label lbl = new Label(label + ":");
-    lbl.setPrefWidth(120);
-    return new HBox(8, lbl, field);
+    lbl.setPrefWidth(DEFAULT_WIDTH);
+    return new HBox(FORM_ROW_WIDTH, lbl, field);
   }
 
   private HBox buttonBar(Button... buttons) {
-    HBox bar = new HBox(8, buttons);
+    HBox bar = new HBox(BUTTON_BAR_SPACING, buttons);
     bar.setAlignment(Pos.CENTER_LEFT);
     return bar;
-  }
-
-  private TextField field(String prompt) {
-    TextField f = new TextField();
-    f.setPromptText(prompt);
-    f.setPrefWidth(220);
-    return f;
   }
 
   private void clearFields(TextField... fields) {
     for (TextField f : fields) {
       f.clear();
     }
+  }
+
+  private String formatHpChange(CollisionAction action) {
+    if (action == null) {
+      return "  [inert]";
+    }
+    if ("finish".equals(action.type())) {
+      return "  [finish line]";
+    }
+    if ("heal".equals(action.type())) {
+      return "  [+" + (int) action.amount() + " HP]";
+    }
+    if ("damage".equals(action.type())) {
+      return "  [-" + (int) action.amount() + " HP]";
+    }
+    return "  [" + action.type() + "]";
   }
 
   private String nullIfBlank(String s) {
@@ -491,7 +588,7 @@ public class GameAuthoringScreenImpl extends AbstractAppScreen {
 
   private void configureActionButton(Button button) {
     button.setFont(Font.font(d("actionFontSize")));
-    button.setPrefSize(d("actionButtonWidth"), d("actionButtonHeight"));
+    button.setPrefSize(ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT);
     button.setWrapText(true);
     button.getStyleClass().add("authoring-entry-action");
   }

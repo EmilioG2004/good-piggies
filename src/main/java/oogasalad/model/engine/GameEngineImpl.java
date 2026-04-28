@@ -1,6 +1,5 @@
 package oogasalad.model.engine;
 
-import com.fasterxml.jackson.databind.ser.std.StdKeySerializers.Dynamic;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -19,8 +18,6 @@ import oogasalad.model.engine.api.Joint;
 import oogasalad.model.engine.api.Vector;
 import oogasalad.model.engine.api.World;
 import oogasalad.model.engine.internal.components.DynamicComponent;
-import oogasalad.model.engine.internal.components.GameComponent;
-import oogasalad.model.engine.internal.components.GoalLineComponent;
 import oogasalad.model.engine.internal.components.PassThroughComponent;
 import oogasalad.model.engine.internal.components.StaticComponent;
 import oogasalad.model.engine.internal.joints.DistanceJoint;
