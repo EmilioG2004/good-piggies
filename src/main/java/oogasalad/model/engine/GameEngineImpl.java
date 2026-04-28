@@ -1,5 +1,6 @@
 package oogasalad.model.engine;
 
+import com.fasterxml.jackson.databind.ser.std.StdKeySerializers.Dynamic;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -18,6 +19,7 @@ import oogasalad.model.engine.api.Joint;
 import oogasalad.model.engine.api.Vector;
 import oogasalad.model.engine.api.World;
 import oogasalad.model.engine.internal.components.DynamicComponent;
+import oogasalad.model.engine.internal.components.GameComponent;
 import oogasalad.model.engine.internal.components.GoalLineComponent;
 import oogasalad.model.engine.internal.components.PassThroughComponent;
 import oogasalad.model.engine.internal.components.StaticComponent;
@@ -51,12 +53,6 @@ import org.apache.logging.log4j.Logger;
  * GameEngine engine = new GameEngineImpl(world, detector, solver);
  * engine.step(1.0 / 60.0);
  * }</pre>
- *
- * <p>
- * <strong>Details:</strong> Collision resolution architecture is inspired by
- * Tim Wheeler's write-up on 2D collision detection/resolution: <a href=
- * "https://timallanwheeler.com/blog/2024/08/01/2d-collision-detection-and-resolution/">...</a>
- * </p>
  *
  * @author Georgiy Zemlevskiy
  * @author Iurii Beliaev
@@ -102,16 +98,7 @@ public class GameEngineImpl implements GameEngine {
    * @param collisionDetector pairwise detector used to build collision records
    */
   public GameEngineImpl(World world, CollisionDetector collisionDetector) {
-    this(world, collisionDetector, null, DEFAULT_GRAVITY, DEFAULT_FIXED_TIME_STEP,
-        DEFAULT_SUB_STEP_COUNT);
-  }
-
-  /**
-   * Compatibility constructor for tests and callers that inject a single response strategy.
-   */
-  public GameEngineImpl(World world, CollisionDetector collisionDetector,
-      CollisionSolver collisionSolver) {
-    this(world, collisionDetector, collisionSolver, DEFAULT_GRAVITY, DEFAULT_FIXED_TIME_STEP,
+    this(world, collisionDetector, DEFAULT_GRAVITY, DEFAULT_FIXED_TIME_STEP,
         DEFAULT_SUB_STEP_COUNT);
   }
 
@@ -119,21 +106,12 @@ public class GameEngineImpl implements GameEngine {
    * Creates an engine with explicit gravity, keeping per-level physics configuration injectable.
    */
   public GameEngineImpl(World world, CollisionDetector collisionDetector, Vector gravityVector) {
-    this(world, collisionDetector, null, gravityVector, DEFAULT_FIXED_TIME_STEP,
+    this(world, collisionDetector, gravityVector, DEFAULT_FIXED_TIME_STEP,
         DEFAULT_SUB_STEP_COUNT);
   }
 
-  /**
-   * Creates an engine with explicit fixed-step settings.
-   */
-  public GameEngineImpl(World world, CollisionDetector collisionDetector, Vector gravityVector,
+  private GameEngineImpl(World world, CollisionDetector collisionDetector, Vector gravityVector,
       double fixedTimeStep, int subStepCount) {
-    this(world, collisionDetector, null, gravityVector, fixedTimeStep, subStepCount);
-  }
-
-  private GameEngineImpl(World world, CollisionDetector collisionDetector,
-      CollisionSolver collisionSolver, Vector gravityVector, double fixedTimeStep,
-      int subStepCount) {
     if (fixedTimeStep <= 0.0) {
       throw new IllegalArgumentException("fixedTimeStep must be positive");
     }
@@ -143,7 +121,6 @@ public class GameEngineImpl implements GameEngine {
     this.world = world;
     this.collisionDetector = collisionDetector;
     this.collisionDispatcher = new CollisionDispatcher();
-    // this.overrideCollisionSolver = collisionSolver;
     this.collisionImpulseCache = new HashMap<>();
     this.gravityVector = gravityVector;
     this.fixedTimeStep = fixedTimeStep;
@@ -240,13 +217,6 @@ public class GameEngineImpl implements GameEngine {
     }
   }
 
-  private void applyForcesToAcceleration(Collection<GameObject> objects) {
-    for (GameObject object : objects) {
-      if (object instanceof DynamicComponent dynamicComponent) {
-        dynamicComponent.applyForceToAcceleration();
-      }
-    }
-  }
 
   private boolean isPositionConstraintJoint(Joint joint) {
     if (joint instanceof RevoluteJoint) {
@@ -263,37 +233,26 @@ public class GameEngineImpl implements GameEngine {
     }
   }
 
-  private void applyForces(Collection<GameObject> objects) {
-    for (GameObject object : objects) {
-      if (object instanceof DynamicComponent dynamicComponent) {
-        if (dynamicComponent.isAffectedByGravity()) {
-          dynamicComponent.addForce(gravityVector.multiply(dynamicComponent.getMass()));
-          dynamicComponent.addForce(dynamicComponent.getDynamicState().getLinearVelocity()
-              .multiply(-world.getDragCoefficient()));
-          dynamicComponent.addTorque(dynamicComponent.getDynamicState().getAngularVelocity()
-              * -world.getDragCoefficient());
-        }
+  private void addForces(List<DynamicComponent> dynamicComponents) {
+    for (DynamicComponent component : dynamicComponents) {
+      if (component.isAffectedByGravity()) {
+        component.addForce(gravityVector.multiply(component.getMass()));
+        component.addForce(component.getDynamicState().getLinearVelocity()
+            .multiply(-world.getDragCoefficient()));
+        component.addTorque(component.getDynamicState().getAngularVelocity()
+            * -world.getDragCoefficient());
+      }
 
-        if (object instanceof Driveable driveable) { // TODO: refactor
-          dynamicComponent.addForce(driveable.getDriveForce());
-        }
+      if (component instanceof Driveable driveable) { // TODO: refactor
+        component.addForce(driveable.getDriveForce());
       }
     }
   }
 
-  private void resetForces(Collection<GameObject> objects) {
-    for (GameObject object : objects) {
-      if (object instanceof DynamicComponent dynamicComponent) {
-        dynamicComponent.resetForces();
-      }
-    }
-  }
-
-  private void updateSleepStates(Collection<GameObject> objects, double elapsedTime) {
-    for (GameObject object : objects) {
-      if (object instanceof DynamicComponent dynamicComponent) {
-        dynamicComponent.updateSleepState(elapsedTime);
-      }
+  private void updateSleepStates(Collection<DynamicComponent> dynamicComponents,
+      double elapsedTime) {
+    for (DynamicComponent dynamicComponent : dynamicComponents) {
+      dynamicComponent.updateSleepState(elapsedTime);
     }
   }
 
@@ -330,39 +289,39 @@ public class GameEngineImpl implements GameEngine {
     }
   }
 
+//  private void updatePolygons(List<GameObject> components) {
+//    for (GameObject component : components) {
+//      component.updatePolygon();
+//    }
+//  }
+
+
+  private void applyForces(List<DynamicComponent> dynamicComponents) {
+    for (DynamicComponent component : dynamicComponents) {
+      component.applyForceToAcceleration();
+    }
+  }
+
+  private void updateDynamicStates(List<DynamicComponent> dynamicComponents, double elapsedTime) {
+    for (DynamicComponent component : dynamicComponents) {
+      component.integrateObjectState(elapsedTime);
+    }
+  }
+
   private void simulateSubStep(double elapsedTime) {
-    resetForces(world.getObjects());
+    List<DynamicComponent> dynamicComponents = world.getActiveDynamicComponents();
 
-    for (GameObject gameObject : world.getObjects()) {
-      gameObject.updatePolygon();
-    }
-    Map<DynamicComponent, MotionSnapshot> previousMotion = captureDynamicMotion();
-
-    applyAllJointConstraints(elapsedTime, 1);
-
-    applyForces(world.getObjects());
-
-    applyForcesToAcceleration(world.getObjects());
-
-    // TODO: store dynamic/static components in world and only loop over dynamics to
-    // integrate
-    for (GameObject gameObject : world.getObjects()) {
-      if (gameObject instanceof DynamicComponent dynamicComponent) {
-        dynamicComponent.integrateObjectState(elapsedTime);
-      }
-    }
-
-    resolveSweptStaticCollisions(previousMotion);
-
-    // update the polygon for the second time after the computation
-    for (GameObject gameObject : world.getObjects()) {
-      if (gameObject instanceof DynamicComponent) {
-        gameObject.updatePolygon();
-      }
+    addForces(dynamicComponents);
+    applyForces(dynamicComponents);
+    updateDynamicStates(dynamicComponents, elapsedTime);
+    resolveSweptStaticCollisions(captureDynamicMotion(dynamicComponents), dynamicComponents);
+    for (DynamicComponent dynamicComponent : dynamicComponents) {
+      dynamicComponent.updatePolygon();
     }
 
     solveConstraints(elapsedTime);
-    updateSleepStates(world.getObjects(), elapsedTime);
+    //need to recompute active dynamic components as some may have become inactive
+    updateSleepStates(world.getActiveDynamicComponents(), elapsedTime);
   }
 
   private void solveConstraints(double elapsedTime) {
@@ -412,11 +371,8 @@ public class GameEngineImpl implements GameEngine {
         }
 
         List<GameObject> pairKey = canonicalUnorderedPair(objectA, objectB);
-        if (!seenUnorderedPairs.add(pairKey)) {
-          continue;
-        }
-
-        if (jointedPairs.contains(pairKey)) { // Joints will handle the collision of jointed pairs
+        //don't check same pairs in different order, and let joints handle their own collisions
+        if (!seenUnorderedPairs.add(pairKey) || jointedPairs.contains(pairKey)) {
           continue;
         }
 
@@ -504,8 +460,7 @@ public class GameEngineImpl implements GameEngine {
       return sortedPair;
     }
 
-    // TODO: make more efficient: currently recursive calls are unnecessarily
-    // duplicated (DP?)
+    // TODO: make more efficient: currently recursive calls are unnecessarily duplicated (DP?)
     CollisionPair left = null;
     if (collisionPair.objectA().getSuperclass() != null) {
       left = findSuperClass(
@@ -523,22 +478,19 @@ public class GameEngineImpl implements GameEngine {
     return null;
   }
 
-  private Map<DynamicComponent, MotionSnapshot> captureDynamicMotion() {
+  private Map<DynamicComponent, MotionSnapshot> captureDynamicMotion(
+      List<DynamicComponent> dynamicComponents) {
     Map<DynamicComponent, MotionSnapshot> motion = new HashMap<>();
-    for (GameObject object : world.getObjects()) {
-      if (object instanceof DynamicComponent dynamicComponent) {
-        motion.put(dynamicComponent, new MotionSnapshot(BoundingBox.from(dynamicComponent),
-            dynamicComponent.getStaticState().getLinearPosition()));
-      }
+    for (DynamicComponent component : dynamicComponents) {
+      motion.put(component, new MotionSnapshot(BoundingBox.from(component),
+          component.getStaticState().getLinearPosition()));
     }
     return motion;
   }
 
-  private void resolveSweptStaticCollisions(Map<DynamicComponent, MotionSnapshot> previousMotion) {
-    for (GameObject dynamicObject : world.getObjects()) {
-      if (!(dynamicObject instanceof DynamicComponent dynamicComponent)) {
-        continue;
-      }
+  private void resolveSweptStaticCollisions(Map<DynamicComponent, MotionSnapshot> previousMotion,
+      List<DynamicComponent> dynamicComponents) {
+    for (DynamicComponent dynamicComponent : dynamicComponents) {
       MotionSnapshot start = previousMotion.get(dynamicComponent);
       if (start == null) {
         continue;
@@ -547,7 +499,7 @@ public class GameEngineImpl implements GameEngine {
       Vector displacement = end.center().subtract(start.bounds().center());
       SweptHit earliestHit = null;
       for (GameObject staticObject : world.getObjects()) {
-        if (staticObject == dynamicObject || !(staticObject instanceof StaticComponent)) {
+        if (!(staticObject instanceof StaticComponent)) {
           continue;
         }
         BoundingBox staticBounds = BoundingBox.from(staticObject);
