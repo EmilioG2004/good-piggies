@@ -29,19 +29,28 @@ import oogasalad.model.engine.api.CollisionSolver;
 public record CollisionPair(Class<?> objectA, Class<?> objectB) {
 
   /**
-   * Creates a canonicalized collision pair whose class order is deterministic by class name.
+   * Creates a canonicalized collision pair whose class order is deterministic by class name,
+   * then by hash code.
    *
    * <p>Use this factory when building map keys so lookups do not depend on collision direction.
    *
    * @param objectA first object type in arbitrary order
    * @param objectB second object type in arbitrary order
-   * @return normalized pair with lexicographically ordered class names
+   * @return normalized pair with lexicographically ordered class names, then by hash code
    */
   public static CollisionPair of(Class<?> objectA, Class<?> objectB) {
-    if (objectA.getName().compareTo(objectB.getName()) < 0) {
+    int nameComparison = objectA.getName().compareTo(objectB.getName());
+    if (nameComparison < 0) {
       return new CollisionPair(objectA, objectB);
-    } else {
+    } else if (nameComparison > 0) {
       return new CollisionPair(objectB, objectA);
+    } else {
+      // Names are equal; use hash code as tiebreaker
+      if (objectA.hashCode() <= objectB.hashCode()) {
+        return new CollisionPair(objectA, objectB);
+      } else {
+        return new CollisionPair(objectB, objectA);
+      }
     }
   }
 

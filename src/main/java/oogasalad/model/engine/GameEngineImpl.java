@@ -30,24 +30,19 @@ import org.apache.logging.log4j.Logger;
  * Main physics-step orchestrator for simulation updates in a world.
  *
  * <p>
- * Use this class to coordinate per-frame simulation flow: detect collisions,
- * resolve them via
- * an injected solver, and then integrate object states.
+ * Use this class to coordinate per-frame simulation flow: detect collisions, resolve them via an
+ * injected solver, and then integrate object states.
  *
  * <p>
  * <strong>Assumptions:</strong> Constructor dependencies are non-null, world
- * objects expose
- * valid physical state, and injected detector/solver implementations obey their
- * interface
- * contracts. Invalid or partial state data may cause no-op updates or runtime
+ * objects expose valid physical state, and injected detector/solver implementations obey their
+ * interface contracts. Invalid or partial state data may cause no-op updates or runtime
  * exceptions.
  *
  * <p>
  * <strong>Dependencies:</strong> Depends on {@link World},
- * {@link CollisionDetector},
- * {@link CollisionSolver}, {@link GameObject}, {@link StaticState},
- * {@link DynamicState},
- * {@link Collision}, and {@link Vector}.
+ * {@link CollisionDetector}, {@link CollisionSolver}, {@link GameObject}, {@link StaticState},
+ * {@link DynamicState}, {@link Collision}, and {@link Vector}.
  *
  * <p>
  * <strong>Example:</strong>
@@ -59,9 +54,7 @@ import org.apache.logging.log4j.Logger;
  *
  * <p>
  * <strong>Details:</strong> Collision resolution architecture is inspired by
- * Tim Wheeler's
- * write-up on 2D collision detection/resolution: <a
- * href=
+ * Tim Wheeler's write-up on 2D collision detection/resolution: <a href=
  * "https://timallanwheeler.com/blog/2024/08/01/2d-collision-detection-and-resolution/">...</a>
  * </p>
  *
@@ -77,24 +70,12 @@ public class GameEngineImpl implements GameEngine {
   private static final Logger LOG = LogManager.getLogger(GameEngineImpl.class);
   private static final double AABB_MARGIN = 1e-6;
   private static final double CCD_SKIN = 1e-4;
-
-  /**
-   * Total order for building a stable key for the unordered pair {A, B}. Same two
-   * instances always
-   * map to the same list regardless of which was passed as "first" in the double
-   * loop.
-   */
-  private static final Comparator<GameObject> UNORDERED_PAIR_KEY_ORDER = Comparator
-      .<GameObject>comparingInt(o -> System.identityHashCode(o))
-      .thenComparingInt(Object::hashCode)
-      .thenComparing(o -> o.getClass().getName())
-      .thenComparing(GameObject::getTag, Comparator.nullsFirst(Comparator.naturalOrder()));
   private static final int JOINT_SOLVER_ITERATIONS = 8;
+
   private final World world;
   private final CollisionDetector collisionDetector;
   private final Vector gravityVector;
   private final CollisionDispatcher collisionDispatcher;
-  // private final CollisionSolver overrideCollisionSolver;
   private final Map<List<GameObject>, CachedCollisionImpulse> collisionImpulseCache;
   private final double fixedTimeStep;
   private final int subStepCount;
@@ -105,20 +86,16 @@ public class GameEngineImpl implements GameEngine {
    *
    * <p>
    * <strong>Purpose:</strong> Initializes the physics engine with a world
-   * instance and
-   * collision detector. The engine internally creates a
-   * {@link CollisionDispatcher} to route
-   * collisions to appropriate solvers based on object type pairs.
+   * instance and collision detector. The engine internally creates a {@link CollisionDispatcher} to
+   * route collisions to appropriate solvers based on object type pairs.
    *
    * <p>
    * <strong>Assumptions:</strong> All arguments are non-null and remain valid for
-   * the engine
-   * lifetime. The provided world and detector follow their interface contracts.
+   * the engine lifetime. The provided world and detector follow their interface contracts.
    *
    * <p>
    * <strong>Dependencies:</strong> Requires {@link World} and
-   * {@link CollisionDetector}
-   * implementations. Uses {@link CollisionDispatcher} and
+   * {@link CollisionDetector} implementations. Uses {@link CollisionDispatcher} and
    * {@link DynamicDynamicSolver} internally.
    *
    * @param world             world that stores active simulation objects
@@ -130,8 +107,7 @@ public class GameEngineImpl implements GameEngine {
   }
 
   /**
-   * Compatibility constructor for tests and callers that inject a single response
-   * strategy.
+   * Compatibility constructor for tests and callers that inject a single response strategy.
    */
   public GameEngineImpl(World world, CollisionDetector collisionDetector,
       CollisionSolver collisionSolver) {
@@ -140,8 +116,7 @@ public class GameEngineImpl implements GameEngine {
   }
 
   /**
-   * Creates an engine with explicit gravity, keeping per-level physics
-   * configuration injectable.
+   * Creates an engine with explicit gravity, keeping per-level physics configuration injectable.
    */
   public GameEngineImpl(World world, CollisionDetector collisionDetector, Vector gravityVector) {
     this(world, collisionDetector, null, gravityVector, DEFAULT_FIXED_TIME_STEP,
@@ -177,10 +152,10 @@ public class GameEngineImpl implements GameEngine {
   }
 
   private static List<GameObject> canonicalUnorderedPair(GameObject a, GameObject b) {
-    if (UNORDERED_PAIR_KEY_ORDER.compare(a, b) <= 0) {
-      return List.of(a, b);
-    }
-    return List.of(b, a);
+    List<GameObject> pair = new ArrayList<>(List.of(a, b));
+    pair.sort(Comparator.comparing(o -> o.getClass().getName())
+        .thenComparing(o -> o.hashCode()));
+    return pair;
   }
 
   private static boolean aabbsOverlap(GameObject objectA, GameObject objectB) {
@@ -225,8 +200,7 @@ public class GameEngineImpl implements GameEngine {
   }
 
   /**
-   * Returns jointed unordered pairs whose joint does not opt into connected-body
-   * collision.
+   * Returns jointed unordered pairs whose joint does not opt into connected-body collision.
    */
   private Set<List<GameObject>> buildJointedPairs() {
     Set<List<GameObject>> pairs = new HashSet<>();
@@ -327,14 +301,12 @@ public class GameEngineImpl implements GameEngine {
    * Advances the simulation by one time step.
    *
    * <p>
-   * Use this method once per frame/tick to run collision handling and state
-   * integration in a
+   * Use this method once per frame/tick to run collision handling and state integration in a
    * consistent order.
    *
    * <p>
    * <strong>Assumptions:</strong> {@code elapsedTime} is non-negative and world
-   * object states
-   * are valid for integration.
+   * object states are valid for integration.
    *
    * @param elapsedTime simulation delta time in seconds
    */
@@ -439,7 +411,6 @@ public class GameEngineImpl implements GameEngine {
           continue;
         }
 
-        // TODO: refactor to use CollisionPairs?
         List<GameObject> pairKey = canonicalUnorderedPair(objectA, objectB);
         if (!seenUnorderedPairs.add(pairKey)) {
           continue;
@@ -459,11 +430,11 @@ public class GameEngineImpl implements GameEngine {
     return collisions;
   }
 
-  private void solveCollisions(List<Collision> collisions, boolean applyImpulse, boolean isFirstIteration) {
+  private void solveCollisions(List<Collision> collisions, boolean applyImpulse,
+      boolean isFirstIteration) {
     for (Collision collision : collisions) {
       GameObject objectA = collision.getReferenceObject();
       GameObject objectB = collision.getIncidentObject();
-      List<GameObject> pairKey = canonicalUnorderedPair(objectA, objectB);
       CollisionPair collisionPair = CollisionPair.of(objectA.getClass(),
           objectB.getClass());
       if (!collisionDispatcher.getSolverMap().containsKey(collisionPair)) {
@@ -694,7 +665,7 @@ public class GameEngineImpl implements GameEngine {
   }
 
   private record CachedCollisionImpulse(double normalImpulse, double frictionImpulse,
-      Vector normal) {
+                                        Vector normal) {
 
   }
 }
