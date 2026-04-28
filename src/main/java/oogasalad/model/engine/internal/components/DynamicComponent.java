@@ -344,6 +344,7 @@ public abstract class DynamicComponent extends RigidBody {
 
     dynamicState.setLinearAcceleration(netForce.multiply(1.0 / m));
     dynamicState.setAngularAcceleration(netTorque * getInverseMomentOfInertia());
+    resetForces();
   }
 
   /** Clears both torque and linear force accumulators. */
